@@ -41,6 +41,18 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
+def pytest_collection_modifyitems(
+    config: pytest.Config,
+    items: list[pytest.Item],
+) -> None:
+    """Run login test cases first so business cases can reuse one login."""
+
+    login_items = [item for item in items if item.get_closest_marker("login")]
+    other_items = [item for item in items if not item.get_closest_marker("login")]
+    if login_items:
+        items[:] = login_items + other_items
+
+
 def pytest_runtest_logstart(nodeid: str, location: tuple[str, int | None, str]) -> None:
     logger.info("开始用例：{}", nodeid)
 

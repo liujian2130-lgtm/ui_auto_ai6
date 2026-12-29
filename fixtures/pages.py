@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import Page
 
 from common.config import Settings
+from pages.clearing_bill_page import ClearingBillPage
 from pages.dashboard_page import DashboardPage
 from pages.login_page import LoginPage
 from pages.order_fulfillment_page import OrderFulfillmentPage
@@ -44,3 +45,13 @@ def supplier_bill_page(
     """Inject the 应付管理 > 供应商应付账单 page for the current logged-in page."""
 
     return SupplierBillPage(logged_in_page, settings)
+
+
+@pytest.fixture
+def clearing_bill_page(
+    logged_in_page: Page,
+    settings: Settings,
+) -> ClearingBillPage:
+    """Inject the 应付管理 > 清分单管理 page for the current logged-in page."""
+
+    return ClearingBillPage(logged_in_page, settings)

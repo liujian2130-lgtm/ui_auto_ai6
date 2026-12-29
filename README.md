@@ -2,7 +2,7 @@
 
 基于 Python、Playwright、Pytest 的 Web UI 自动化基础设施，采用 POM 页面对象模型，使用 Allure 生成报告、Loguru 管理日志。浏览器默认以有头模式启动，便于观察执行过程。
 
-当前仓库包含框架基础设施、**TC001 用户登录**、**Order002 订单号查询**和 **Bill001 供应商应付账单号查询**用例。真实登录状态快照仍需按需单独生成。
+当前仓库包含框架基础设施、**TC001 用户登录**、**Order002 订单号查询**、**Bill001 供应商应付账单号查询**和 **Qfen001 清分单导出功能**用例。真实登录状态快照仍需按需单独生成。
 
 ## 环境要求
 
@@ -63,6 +63,8 @@ python run.py testcases/test_order_query.py
 python run.py -m order
 python run.py testcases/test_supplier_bill_query.py
 python run.py -m bill
+python run.py testcases/test_clearing_bill_export.py
+python run.py -m clearing
 ```
 
 只执行测试、不生成 HTML 报告：
@@ -146,7 +148,7 @@ python run.py
 - 页面顶部显示“用户菜单”；
 - 页面显示“功能入口”标题。
 
-默认被测地址是 `https://sit-fss.robotees.tech`，登录入口为 `/#/login`。TC001 使用独立未登录 Context 完成整个测试套件唯一的一次真实登录，登录成功后把存储状态保存到会话级 `session_auth`，供 Order002 和 Bill001 复用。单独执行业务用例时，`logged_in_page` Fixture 会在准备阶段自动登录一次，不会重复登录。
+默认被测地址是 `https://sit-fss.robotees.tech`，登录入口为 `/#/login`。TC001 使用独立未登录 Context 完成整个测试套件唯一的一次真实登录，登录成功后把存储状态保存到会话级 `session_auth`，供 Order002、Bill001 和 Qfen001 复用。单独执行业务用例时，`logged_in_page` Fixture 会在准备阶段自动登录一次，不会重复登录。
 
 登录凭据按以下顺序读取，**密码不会写入日志**：
 
@@ -190,12 +192,26 @@ python run.py
 
 应付账单号保存在 `testdata/supplier_bill_query.json` 的 `payable_bill_no` 字段中。本用例使用页面默认的日期筛选条件；如果 SIT 的默认日期范围不再覆盖账单日期，或该账单号不再唯一存在，需要同步调整测试数据或日期筛选条件。
 
+## Qfen001 清分单导出功能用例
+
+用例位于 `testcases/test_clearing_bill_export.py`，涉及以下页面对象和 Fixture：
+
+- `DashboardPage`：通过已登录会话打开功能入口并点击“结算中心”模块；
+- `ClearingBillPage`：在应付管理下选择“清分单管理”，点击“导出”按钮提交当前页面数据导出任务。
+
+测试流程为：复用登录会话打开财务系统 → 选择结算中心 → 进入应付管理——清分单管理 → 点击导出按钮，导出当前页面数据。结果校验包含两项：
+
+- 页面地址跳转到导入导出页 `/#/module/settlement/import-export`；
+- 面包屑导航中显示“导入导出”，确认已进入导出页面。
+
+点击导出后系统会提示“已提交导出任务，请到导入导出页查看并下载”。本用例只验证成功跳转到导出页面，不依赖导出任务异步完成后的数据行，也不执行文件下载。
+
 ## 目录结构
 
 ```text
 common/      配置、Loguru 初始化、浏览器生命周期、截图和公共断言
 pages/       BasePage 提供通用操作；LoginPage 等业务页面类定义定位器和动作
-testcases/   测试用例：test_login.py（TC001）、test_order_query.py（Order002）和 test_supplier_bill_query.py（Bill001）
+testcases/   测试用例：test_login.py（TC001）、test_order_query.py（Order002）、test_supplier_bill_query.py（Bill001）和 test_clearing_bill_export.py（Qfen001）
 testdata/    测试数据和登录状态快照（真实凭据和状态文件不提交版本库）
 fixtures/    浏览器、页面、页面对象、登录凭据和登录状态 Fixture
 logs/        运行日志
@@ -223,15 +239,16 @@ view_report.cmd  双击启动报告查看服务并打开浏览器
 | `robo_order_no` | session | 从 `testdata/order_query.json` 读取萝卜头订单号。 |
 | `supplier_bill_page` | function | 将当前 `logged_in_page` 注入 `SupplierBillPage`，用于应付管理下的供应商应付账单查询。 |
 | `payable_bill_no` | session | 从 `testdata/supplier_bill_query.json` 读取应付账单号。 |
+| `clearing_bill_page` | function | 将当前 `logged_in_page` 注入 `ClearingBillPage`，用于应付管理下的清分单查询和导出。 |
 | `ui_assert` | function | 使用配置超时的公共 UI 断言。 |
 
-用例级 Context 可以隔离 Cookie、Local Storage 和页面状态。会话级共享浏览器进程和一次登录得到的会话状态，但不会共享页面。TC001 默认最先执行并完成唯一一次真实登录，后续 Order002、Bill001 使用 `logged_in_page` 从该状态创建新 Context，不会再次提交登录表单。当前页面对象 Fixture 位于 `fixtures/pages.py`；后续页面对象也应增加各自的 Fixture，不需要通用反射式页面工厂。
+用例级 Context 可以隔离 Cookie、Local Storage 和页面状态。会话级共享浏览器进程和一次登录得到的会话状态，但不会共享页面。pytest 收集阶段会通过 `pytest_collection_modifyitems` 把标记为 `login` 的用例排在最前，由 TC001 完成唯一一次真实登录；后续 Order002、Bill001、Qfen001 使用 `logged_in_page` 从该状态创建新 Context，不再提交登录表单。当前页面对象 Fixture 位于 `fixtures/pages.py`；后续页面对象也应增加各自的 Fixture，不需要通用反射式页面工厂。
 
 ## 登录状态
 
 ### 会话内单次登录
 
-整个测试套件默认只登录一次：TC001 完成登录并校验成功后，`session_auth` 捕获 `storage_state`；之后 Order002、Bill001 通过 `logged_in_page` 创建各自独立的 Context 并加载该状态。单独执行业务用例（例如 `python run.py -m bill`）时，`logged_in_page` 会在会话中自动登录一次并缓存状态，后续用例继续复用。当前只处理手机号密码登录，不实现验证码、SSO 或令牌刷新。
+整个测试套件默认只登录一次：TC001 完成登录并校验成功后，`session_auth` 捕获 `storage_state`；之后 Order002、Bill001、Qfen001 通过 `logged_in_page` 创建各自独立的 Context 并加载该状态。单独执行业务用例（例如 `python run.py -m bill`）时，`logged_in_page` 会在会话中自动登录一次并缓存状态，后续用例继续复用。当前只处理手机号密码登录，不实现验证码、SSO 或令牌刷新。
 
 ### 外部登录状态快照
 
@@ -255,10 +272,10 @@ playwright codegen --save-storage="testdata/auth/storage_state.json" <登录地�
 2. 在 `testcases/` 下新增 `test_*.py` 测试文件，用例较多时再按需拆分目录。业务步骤和结果判断放在用例中，用例中不出现具体选择器；`testcases/test_login.py` 是当前接入示例。
 3. 在 `fixtures/` 中为复用的页面对象增加 Fixture，例如 `fixtures/pages.py` 中的 `login_page`。
 4. 结果断言优先使用 `ui_assert`，纯数据条件可以使用 Python `assert`。默认不记录密码、令牌或输入框内容。
-5. 按需使用 `allure.epic`、`allure.feature`、`allure.story`、`allure.title` 和 `allure.step` 组织报告。可以查看 TC001、Order002 或 Bill001 的接入方式。
+5. 按需使用 `allure.epic`、`allure.feature`、`allure.story`、`allure.title` 和 `allure.step` 组织报告。可以查看 TC001、Order002、Bill001 或 Qfen001 的接入方式。
 6. 需要验证登录流程的用例使用全新的 `page` 和 `login_page`；依赖已登录状态的业务用例使用 `logged_in_page` 对应的页面对象 Fixture，直接复用会话内单次登录状态，不要在每个业务用例中重复调用登录。只有明确需要外部快照文件的用例才使用 `authenticated_page`。
 
-当前测试集包含 TC001 用户登录、Order002 订单号查询和 Bill001 供应商应付账单号查询三个业务用例。
+当前测试集包含 TC001 用户登录、Order002 订单号查询、Bill001 供应商应付账单号查询和 Qfen001 清分单导出功能四个业务用例。
 
 ## 已知边界
 
@@ -268,3 +285,4 @@ playwright codegen --save-storage="testdata/auth/storage_state.json" <登录地�
 - TC001 依赖 SIT 站点可访问且测试账号有效；当前只验证登录成功后的页面状态，不覆盖后续业务权限。真实凭据仅保存在被忽略的 `testdata/auth/login.json` 或环境变量中，不写入日志和版本库。
 - Order002 依赖 SIT 站点中的测试订单及页面默认日期筛选结果；如果订单数据被清理或默认交易完成时间范围变化，需要同步调整 `testdata/order_query.json` 或查询条件。
 - Bill001 依赖 SIT 站点中的测试应付账单及页面默认日期筛选结果；如果账单数据被清理或默认单据日期范围变化，需要同步调整 `testdata/supplier_bill_query.json` 或查询条件。
+- Qfen001 依赖 SIT 站点中的清分单管理页面和导出接口可用；如果菜单名称、导出按钮或导出页面路由发生变化，需要同步调整页面对象和断言。
