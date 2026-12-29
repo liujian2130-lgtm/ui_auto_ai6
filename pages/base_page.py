@@ -28,6 +28,11 @@ class BasePage:
         self.page = page
         self.settings = settings or get_settings()
 
+    def _wait_between_steps(self) -> None:
+        """Pause after a UI action so consecutive operation steps are spaced out."""
+
+        self.page.wait_for_timeout(self.settings.step_wait_ms)
+
     def goto(self, path: str = "/") -> None:
         """Navigate to an absolute URL or a path relative to the context base URL."""
 
@@ -39,10 +44,12 @@ class BasePage:
 
         logger.info("打开页面：{}", _path_for_log(path))
         self.page.goto(path)
+        self._wait_between_steps()
 
     def click(self, locator: Locator, *, description: str = "页面元素") -> None:
         logger.info("点击{}", description)
         locator.click()
+        self._wait_between_steps()
 
     def fill(
         self,
@@ -54,6 +61,7 @@ class BasePage:
         # Never log input values by default: they may be passwords or tokens.
         logger.info("填写{}（不记录内容）", description)
         locator.fill(value)
+        self._wait_between_steps()
 
     def get_text(self, locator: Locator, *, description: str = "元素") -> str:
         logger.debug("读取{}文本（不记录内容）", description)

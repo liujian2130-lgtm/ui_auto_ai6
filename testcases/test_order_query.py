@@ -6,9 +6,7 @@ import allure
 import pytest
 
 from common.assertions import UiAssertions
-from fixtures.auth import LoginCredentials
 from pages.dashboard_page import DashboardPage
-from pages.login_page import LoginPage
 from pages.order_fulfillment_page import OrderFulfillmentPage
 
 
@@ -19,23 +17,13 @@ from pages.order_fulfillment_page import OrderFulfillmentPage
 @allure.title("Order002 订单号查询")
 @allure.severity(allure.severity_level.NORMAL)
 def test_order002_order_number_query(
-    login_page: LoginPage,
-    login_credentials: LoginCredentials,
     dashboard_page: DashboardPage,
     order_fulfillment_page: OrderFulfillmentPage,
     robo_order_no: str,
     ui_assert: UiAssertions,
 ) -> None:
-    with allure.step("打开财务系统网站"):
-        login_page.open()
-
-    with allure.step("登录"):
-        login_page.login(login_credentials.username, login_credentials.password)
-        ui_assert.assert_url(
-            login_page.page,
-            LoginPage.DASHBOARD_URL_PATTERN,
-            message="登录成功",
-        )
+    with allure.step("使用已登录会话打开财务系统网站"):
+        dashboard_page.goto("/#/dashboard")
 
     with allure.step("选择结算中心模块"):
         dashboard_page.open_settlement_center()

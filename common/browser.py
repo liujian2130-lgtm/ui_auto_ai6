@@ -77,7 +77,7 @@ def create_context(
     browser: Browser,
     settings: Settings,
     *,
-    storage_state: Path | None = None,
+    storage_state: Path | dict[str, Any] | None = None,
 ) -> BrowserContext:
     """Create a fresh context with framework timeouts and optional saved login."""
 
@@ -85,7 +85,10 @@ def create_context(
     if settings.base_url:
         options["base_url"] = settings.base_url
     if storage_state is not None:
-        options["storage_state"] = str(storage_state)
+        # Playwright accepts either a snapshot file path or an in-memory dict.
+        options["storage_state"] = (
+            str(storage_state) if isinstance(storage_state, Path) else storage_state
+        )
 
     try:
         context = browser.new_context(**options)

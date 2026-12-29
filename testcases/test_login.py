@@ -6,7 +6,7 @@ import allure
 import pytest
 
 from common.assertions import UiAssertions
-from fixtures.auth import LoginCredentials
+from fixtures.auth import LoginCredentials, SessionAuth
 from pages.login_page import LoginPage
 
 
@@ -19,6 +19,7 @@ from pages.login_page import LoginPage
 def test_tc001_user_login(
     login_page: LoginPage,
     login_credentials: LoginCredentials,
+    session_auth: SessionAuth,
     ui_assert: UiAssertions,
 ) -> None:
     with allure.step("打开系统网站并进入登录页面"):
@@ -46,3 +47,6 @@ def test_tc001_user_login(
             login_page.dashboard_heading,
             message="功能入口标题可见",
         )
+
+    with allure.step("保存登录状态供后续用例复用"):
+        session_auth.capture_page(login_page.page)

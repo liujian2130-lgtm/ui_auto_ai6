@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 from playwright.sync_api import Browser, Page
@@ -39,7 +40,7 @@ def managed_page(
     settings: Settings,
     request: pytest.FixtureRequest,
     *,
-    storage_state: Path | None = None,
+    storage_state: Path | dict[str, Any] | None = None,
 ) -> Iterator[Page]:
     """Open a context/page, capture evidence on failure, then close both."""
 

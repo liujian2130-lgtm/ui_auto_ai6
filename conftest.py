@@ -15,6 +15,7 @@ pytest_plugins = [
     "fixtures.auth",
     "fixtures.pages",
     "fixtures.order_data",
+    "fixtures.bill_data",
 ]
 
 
@@ -29,12 +30,14 @@ def pytest_configure(config: pytest.Config) -> None:
     base_url_state = "已配置" if settings.base_url else "未配置"
     logger.info("测试会话开始，日志文件：{}", log_file)
     logger.info(
-        "浏览器：{}，模式：{}；BASE_URL：{}；操作超时：{} ms；导航超时：{} ms",
+        "浏览器：{}，模式：{}；BASE_URL：{}；操作超时：{} ms；导航超时：{} ms；"
+        "操作间隔：{} ms",
         settings.browser_name,
         mode,
         base_url_state,
         settings.action_timeout_ms,
         settings.navigation_timeout_ms,
+        settings.step_wait_ms,
     )
 
 

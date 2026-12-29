@@ -76,6 +76,7 @@ class Settings:
     headless: bool
     action_timeout_ms: int
     navigation_timeout_ms: int
+    step_wait_ms: int
     auth_state_path: Path
     login_data_path: Path
     logs_dir: Path
@@ -111,6 +112,7 @@ class Settings:
             headless=_parse_bool("HEADLESS", default=False),
             action_timeout_ms=_parse_positive_int("ACTION_TIMEOUT_MS", 20_000),
             navigation_timeout_ms=_parse_positive_int("NAVIGATION_TIMEOUT_MS", 30_000),
+            step_wait_ms=_parse_positive_int("STEP_WAIT_MS", 1_000),
             auth_state_path=_resolve_project_path(auth_state),
             login_data_path=PROJECT_ROOT / "testdata/auth/login.json",
             logs_dir=PROJECT_ROOT / "logs",

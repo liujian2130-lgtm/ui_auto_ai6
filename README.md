@@ -2,7 +2,7 @@
 
 基于 Python、Playwright、Pytest 的 Web UI 自动化基础设施，采用 POM 页面对象模型，使用 Allure 生成报告、Loguru 管理日志。浏览器默认以有头模式启动，便于观察执行过程。
 
-当前仓库包含框架基础设施、**TC001 用户登录**和 **Order002 订单号查询**用例。真实登录状态快照仍需按需单独生成。
+当前仓库包含框架基础设施、**TC001 用户登录**、**Order002 订单号查询**和 **Bill001 供应商应付账单号查询**用例。真实登录状态快照仍需按需单独生成。
 
 ## 环境要求
 
@@ -61,6 +61,8 @@ python run.py testcases/test_login.py
 python run.py -m login
 python run.py testcases/test_order_query.py
 python run.py -m order
+python run.py testcases/test_supplier_bill_query.py
+python run.py -m bill
 ```
 
 只执行测试、不生成 HTML 报告：
@@ -129,6 +131,7 @@ python run.py
 | `HEADLESS` | `false` | 默认有头；仅显式设置为 `true`（或 `1`/`yes`/`on`）时无头。 |
 | `ACTION_TIMEOUT_MS` | `20000` | 页面操作和公共 UI 断言的等待时间，单位毫秒。SIT 登录后跳转曾出现约 7 秒延迟，因此默认值留有余量。 |
 | `NAVIGATION_TIMEOUT_MS` | `30000` | 页面导航超时，单位毫秒。 |
+| `STEP_WAIT_MS` | `1000` | 每次 `BasePage` 页面操作（打开页面、点击、填写）后的固定间隔等待时间，单位毫秒；默认每个操作步骤之间等待 1 秒。 |
 | `AUTH_STATE_PATH` | `testdata/auth/storage_state.json` | 登录状态快照路径；相对路径以项目根目录为基准。 |
 | `LOGIN_USERNAME` | 未设置 | TC001 登录用户名；与 `LOGIN_PASSWORD` 同时设置时优先于本地 JSON 数据文件。 |
 | `LOGIN_PASSWORD` | 未设置 | TC001 登录密码；与 `LOGIN_USERNAME` 同时设置时优先于本地 JSON 数据文件。 |
@@ -143,7 +146,7 @@ python run.py
 - 页面顶部显示“用户菜单”；
 - 页面显示“功能入口”标题。
 
-默认被测地址是 `https://sit-fss.robotees.tech`，登录入口为 `/#/login`。用例每次使用独立 Context，不复用登录状态，也不写入可复用快照。
+默认被测地址是 `https://sit-fss.robotees.tech`，登录入口为 `/#/login`。TC001 使用独立未登录 Context 完成整个测试套件唯一的一次真实登录，登录成功后把存储状态保存到会话级 `session_auth`，供 Order002 和 Bill001 复用。单独执行业务用例时，`logged_in_page` Fixture 会在准备阶段自动登录一次，不会重复登录。
 
 登录凭据按以下顺序读取，**密码不会写入日志**：
 
@@ -163,23 +166,36 @@ python run.py
 
 用例位于 `testcases/test_order_query.py`，涉及以下页面对象和 Fixture：
 
-- `LoginPage`：打开登录页并登录；
-- `DashboardPage`：在功能入口点击“结算中心”模块；
+- `DashboardPage`：通过已登录会话打开功能入口并点击“结算中心”模块；
 - `OrderFulfillmentPage`：在应收管理下选择“订单履约记录”，填写“萝卜头订单号”并点击查询。
 
-测试流程为：打开财务系统 → 登录 → 选择结算中心 → 进入应收管理——订单履约记录 → 输入订单号 → 点击查询。结果校验包含两项：
+测试流程为：复用登录会话打开财务系统 → 选择结算中心 → 进入应收管理——订单履约记录 → 输入订单号 → 点击查询。登录只由 TC001 或 `logged_in_page` Fixture 执行一次。结果校验包含两项：
 
 - 结果表格中存在包含目标订单号的记录；
 - 查询结果分页总数为“共 1 条”。
 
 订单号保存在 `testdata/order_query.json` 的 `robo_order_no` 字段中。本用例使用页面默认的交易完成时间范围；如果 SIT 的默认日期范围不再覆盖订单日期，或该订单号不再唯一存在，需要同步调整测试数据或日期筛选条件。
 
+## Bill001 供应商应付账单号查询用例
+
+用例位于 `testcases/test_supplier_bill_query.py`，涉及以下页面对象和 Fixture：
+
+- `DashboardPage`：通过已登录会话打开功能入口并点击“结算中心”模块；
+- `SupplierBillPage`：在应付管理下选择“供应商应付账单”，填写“应付账单号”并点击查询。
+
+测试流程为：复用登录会话打开财务系统 → 选择结算中心 → 进入应付管理——供应商应付账单 → 输入应付账单号 → 点击查询。登录只由 TC001 或 `logged_in_page` Fixture 执行一次。结果校验包含两项：
+
+- 结果表格中存在包含目标应付账单号的记录；
+- 查询结果分页总数为“共 1 条”。
+
+应付账单号保存在 `testdata/supplier_bill_query.json` 的 `payable_bill_no` 字段中。本用例使用页面默认的日期筛选条件；如果 SIT 的默认日期范围不再覆盖账单日期，或该账单号不再唯一存在，需要同步调整测试数据或日期筛选条件。
+
 ## 目录结构
 
 ```text
 common/      配置、Loguru 初始化、浏览器生命周期、截图和公共断言
 pages/       BasePage 提供通用操作；LoginPage 等业务页面类定义定位器和动作
-testcases/   测试用例：test_login.py（TC001）和 test_order_query.py（Order002）
+testcases/   测试用例：test_login.py（TC001）、test_order_query.py（Order002）和 test_supplier_bill_query.py（Bill001）
 testdata/    测试数据和登录状态快照（真实凭据和状态文件不提交版本库）
 fixtures/    浏览器、页面、页面对象、登录凭据和登录状态 Fixture
 logs/        运行日志
@@ -196,20 +212,30 @@ view_report.cmd  双击启动报告查看服务并打开浏览器
 | `settings` | session | 校验后的环境配置。 |
 | `browser` | session | 复用同一个 Playwright Browser，会话结束时关闭；启动只完成一部分时也会清理。 |
 | `page` | function | 每个用例独立的 Context 和 Page，不加载登录状态。 |
+| `logged_in_page` | function | 每个业务用例独立的 Context 和 Page，加载测试会话内单次登录产生的状态；如果会话中还没有登录状态，会先执行一次登录。 |
 | `authenticated_page` | function | 每个用例独立的 Context 和 Page，加载已保存的登录状态快照。 |
+| `session_auth` | session | 保存 TC001 登录成功后捕获的 Cookie 和 Local Storage，供后续业务用例复用。 |
 | `base_page` | function | 将当前 `page` 注入 `BasePage`。 |
 | `login_page` | function | 将当前 `page` 注入 `LoginPage`，供登录用例使用。 |
 | `login_credentials` | session | 从环境变量或本地忽略文件读取登录测试数据；密码不出现在调试表示中。 |
-| `dashboard_page` | function | 将当前 `page` 注入 `DashboardPage`，用于选择功能模块。 |
-| `order_fulfillment_page` | function | 将当前 `page` 注入 `OrderFulfillmentPage`，用于应收管理下的订单查询。 |
+| `dashboard_page` | function | 将当前 `logged_in_page` 注入 `DashboardPage`，用于选择功能模块。 |
+| `order_fulfillment_page` | function | 将当前 `logged_in_page` 注入 `OrderFulfillmentPage`，用于应收管理下的订单查询。 |
 | `robo_order_no` | session | 从 `testdata/order_query.json` 读取萝卜头订单号。 |
+| `supplier_bill_page` | function | 将当前 `logged_in_page` 注入 `SupplierBillPage`，用于应付管理下的供应商应付账单查询。 |
+| `payable_bill_no` | session | 从 `testdata/supplier_bill_query.json` 读取应付账单号。 |
 | `ui_assert` | function | 使用配置超时的公共 UI 断言。 |
 
-用例级 Context 可以隔离 Cookie、Local Storage 和页面状态。会话级只复用浏览器进程，不会复用页面或登录态。当前页面对象 Fixture 位于 `fixtures/pages.py`；后续页面对象也应增加各自的 Fixture，不需要通用反射式页面工厂。
+用例级 Context 可以隔离 Cookie、Local Storage 和页面状态。会话级共享浏览器进程和一次登录得到的会话状态，但不会共享页面。TC001 默认最先执行并完成唯一一次真实登录，后续 Order002、Bill001 使用 `logged_in_page` 从该状态创建新 Context，不会再次提交登录表单。当前页面对象 Fixture 位于 `fixtures/pages.py`；后续页面对象也应增加各自的 Fixture，不需要通用反射式页面工厂。
 
 ## 登录状态
 
-这一机制用于**已登录用例**复用会话，和 TC001 登录用例使用的 `login.json` 凭据是两回事。框架只消费 Playwright 的 `storage_state` 快照，不实现自动登录、验证码、SSO 或刷新逻辑。使用 `authenticated_page` 前，在已激活虚拟环境且能运行 `playwright` 命令的终端中生成快照：
+### 会话内单次登录
+
+整个测试套件默认只登录一次：TC001 完成登录并校验成功后，`session_auth` 捕获 `storage_state`；之后 Order002、Bill001 通过 `logged_in_page` 创建各自独立的 Context 并加载该状态。单独执行业务用例（例如 `python run.py -m bill`）时，`logged_in_page` 会在会话中自动登录一次并缓存状态，后续用例继续复用。当前只处理手机号密码登录，不实现验证码、SSO 或令牌刷新。
+
+### 外部登录状态快照
+
+`authenticated_page` 是另一套可选的**文件快照**机制，用于明确需要从外部文件加载登录状态、且不走 TC001/Fixture 登录流程的场景。使用前，在已激活虚拟环境且能运行 `playwright` 命令的终端中生成快照：
 
 ```powershell
 playwright codegen --save-storage="testdata/auth/storage_state.json" <登录地址>
@@ -229,10 +255,10 @@ playwright codegen --save-storage="testdata/auth/storage_state.json" <登录地�
 2. 在 `testcases/` 下新增 `test_*.py` 测试文件，用例较多时再按需拆分目录。业务步骤和结果判断放在用例中，用例中不出现具体选择器；`testcases/test_login.py` 是当前接入示例。
 3. 在 `fixtures/` 中为复用的页面对象增加 Fixture，例如 `fixtures/pages.py` 中的 `login_page`。
 4. 结果断言优先使用 `ui_assert`，纯数据条件可以使用 Python `assert`。默认不记录密码、令牌或输入框内容。
-5. 按需使用 `allure.epic`、`allure.feature`、`allure.story`、`allure.title` 和 `allure.step` 组织报告。可以查看 TC001 或 Order002 的接入方式。
-6. 已通过登录流程验证、需要复用登录状态的测试使用 `authenticated_page`；TC001、Order002 这类需要从零验证登录流程的用例使用全新的 `page` 和 `login_page`。
+5. 按需使用 `allure.epic`、`allure.feature`、`allure.story`、`allure.title` 和 `allure.step` 组织报告。可以查看 TC001、Order002 或 Bill001 的接入方式。
+6. 需要验证登录流程的用例使用全新的 `page` 和 `login_page`；依赖已登录状态的业务用例使用 `logged_in_page` 对应的页面对象 Fixture，直接复用会话内单次登录状态，不要在每个业务用例中重复调用登录。只有明确需要外部快照文件的用例才使用 `authenticated_page`。
 
-当前测试集包含 TC001 用户登录和 Order002 订单号查询两个业务用例。
+当前测试集包含 TC001 用户登录、Order002 订单号查询和 Bill001 供应商应付账单号查询三个业务用例。
 
 ## 已知边界
 
@@ -241,3 +267,4 @@ playwright codegen --save-storage="testdata/auth/storage_state.json" <登录地�
 - Python HTML 报告依赖外部 Allure CLI 和 Java；`requirements.txt` 只覆盖 Python 依赖。
 - TC001 依赖 SIT 站点可访问且测试账号有效；当前只验证登录成功后的页面状态，不覆盖后续业务权限。真实凭据仅保存在被忽略的 `testdata/auth/login.json` 或环境变量中，不写入日志和版本库。
 - Order002 依赖 SIT 站点中的测试订单及页面默认日期筛选结果；如果订单数据被清理或默认交易完成时间范围变化，需要同步调整 `testdata/order_query.json` 或查询条件。
+- Bill001 依赖 SIT 站点中的测试应付账单及页面默认日期筛选结果；如果账单数据被清理或默认单据日期范围变化，需要同步调整 `testdata/supplier_bill_query.json` 或查询条件。
