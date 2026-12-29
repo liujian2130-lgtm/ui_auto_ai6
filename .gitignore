@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.playwright-browsers/
+.tmp/
+
+# Generated test artifacts
+logs/*
+!logs/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Login credentials and saved login state are sensitive
+testdata/auth/*
+!testdata/auth/.gitkeep
+
+# Editors and operating system
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
